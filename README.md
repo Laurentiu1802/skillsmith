@@ -8,8 +8,11 @@ Requires Node.js (any current version). From a clone of this repo:
 
 ```bash
 node scripts/install.mjs --dry-run   # show what would change
-node scripts/install.mjs             # install into ~/.claude
+node scripts/install.mjs             # install everything into ~/.claude
+node scripts/install.mjs --only bro,pr-review,codebase-explanations,clarify-intent   # selected skills only
 ```
+
+`--only` takes skill names, plus `prime` (the command) and `soul` (the instruction). Without it, everything is installed.
 
 It copies the complete skill directories to `~/.claude/skills/`, `commands/prime.md` to `~/.claude/commands/`, and `instructions/soul.md` to `~/.claude/instructions/`, then adds an import block (`@instructions/soul.md`) to `~/.claude/CLAUDE.md`. Re-running is safe. A file that already exists and differs from the repo is skipped and reported; pass `--force` to overwrite it. Use `--no-instructions` to skip the CLAUDE.md part, or `--config-dir <path>` (or `$CLAUDE_CONFIG_DIR`) for a non-default location. Start a new Claude Code session afterwards.
 

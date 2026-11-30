@@ -1,7 +1,10 @@
 #!/usr/bin/env node
 // Installs skillsmith into the user-level Claude Code config.
 //
-//   node scripts/install.mjs [--dry-run] [--force] [--no-instructions] [--config-dir <path>]
+//   node scripts/install.mjs [--only <names>] [--dry-run] [--force] [--no-instructions] [--config-dir <path>]
+//
+// --only takes a comma-separated list of skill names, plus `prime` (command) and `soul` (instruction).
+// Without --only everything is installed.
 //
 // - skills/<name>/      -> <config>/skills/<name>/   (complete directories)
 // - commands/*.md       -> <config>/commands/
@@ -24,6 +27,9 @@ const option = (name) => {
 
 const dryRun = flag("--dry-run");
 const force = flag("--force");
+const onlyArg = option("--only");
+const only = onlyArg ? new Set(onlyArg.split(",").map((s) => s.trim()).filter(Boolean)) : null;
+const wants = (name) => !only || only.has(name);
 const withInstructions = !flag("--no-instructions");
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const config = path.resolve(
@@ -69,25 +75,30 @@ function installTree(srcDir, destDir) {
 
 // Skills: copy each complete directory.
 const skillsRoot = path.join(repo, "skills");
-for (const name of fs.readdirSync(skillsRoot)) {
-  const dir = path.join(skillsRoot, name);
-  if (fs.statSync(dir).isDirectory()) installTree(dir, path.join(config, "skills", name));
+const skillNames = fs.readdirSync(skillsRoot).filter((n) => fs.statSync(path.join(skillsRoot, n)).isDirectory());
+const known = new Set([...skillNames, "prime", "soul"]);
+if (only) {
+  const unknown = [...only].filter((n) => !known.has(n));
+  if (unknown.length) {
+    console.error(`Unknown name(s): ${unknown.join(", ")}. Available: ${[...known].join(", ")}`);
+    process.exit(1);
+  }
+}
+for (const name of skillNames) {
+  if (wants(name)) installTree(path.join(skillsRoot, name), path.join(config, "skills", name));
 }
 
 // Commands (standalone, not skills).
-installTree(path.join(repo, "commands"), path.join(config, "commands"));
+if (wants("prime")) installFile(path.join(repo, "commands", "prime.md"), path.join(config, "commands", "prime.md"));
 
 // Instructions, imported from the user-level CLAUDE.md.
-if (withInstructions) {
-  installTree(path.join(repo, "instructions"), path.join(config, "instructions"));
+if (withInstructions && wants("soul")) {
+  installFile(path.join(repo, "instructions", "soul.md"), path.join(config, "instructions", "soul.md"));
 
   const claudeMd = path.join(config, "CLAUDE.md");
   const begin = "<!-- skillsmith:begin -->";
   const end = "<!-- skillsmith:end -->";
-  const imports = fs
-    .readdirSync(path.join(repo, "instructions"))
-    .filter((f) => f.endsWith(".md"))
-    .map((f) => `@instructions/${f}`);
+  const imports = ["@instructions/soul.md"];
   const block = `${begin}\n${imports.join("\n")}\n${end}`;
   const existing = fs.existsSync(claudeMd) ? fs.readFileSync(claudeMd, "utf8") : "";
   let next;
