@@ -1,78 +1,54 @@
-# Skills
+# skillsmith
 
-Public skills, commands, and instructions for coding agents. Built for OpenCode; other harnesses can adapt the wiring while preserving the workflows.
+Personal fork of [console-craft/skills](https://github.com/console-craft/skills), adapted for **Claude Code**. The original collection targets OpenCode; the OpenCode-specific wiring is kept under [`opencode/`](opencode/) for later updates. Adaptation status and changelog: [ADAPTATION.md](ADAPTATION.md).
 
-## Install with your agent
+## Install (Claude Code)
 
-Tell your agent:
+Requires Node.js (any current version). From a clone of this repo:
 
-```text
-Read https://raw.githubusercontent.com/console-craft/skills/refs/heads/main/README.md
-and install the listed skills globally in my setup. They are intended for usage
-in OpenCode but should be generic enough for you to adapt the wiring to the
-harness that you run in.
+```bash
+node scripts/install.mjs --dry-run   # show what would change
+node scripts/install.mjs             # install into ~/.claude
 ```
 
-The installation includes the five skills, five command wrappers, and two instruction files listed below. Review the files before installing: these are instructions that influence your agent's behavior, not a sandbox or a security guarantee.
+It copies the complete skill directories to `~/.claude/skills/`, `commands/prime.md` to `~/.claude/commands/`, and `instructions/soul.md` to `~/.claude/instructions/`, then adds an import block (`@instructions/soul.md`) to `~/.claude/CLAUDE.md`. Re-running is safe. A file that already exists and differs from the repo is skipped and reported; pass `--force` to overwrite it. Use `--no-instructions` to skip the CLAUDE.md part, or `--config-dir <path>` (or `$CLAUDE_CONFIG_DIR`) for a non-default location. Start a new Claude Code session afterwards.
 
-## Included
+Manual install: copy each `skills/<name>/` directory as a whole into `~/.claude/skills/` (on Windows: `%USERPROFILE%\.claude\skills\`). Do not copy only `SKILL.md`: several skills depend on adjacent files.
 
-### Skills
+## What is included
 
-- [`bro`](skills/bro/SKILL.md) — explicitly invoked clarification of the previous response in plain, actionable language.
-- [`clarify-intent`](skills/clarify-intent/SKILL.md) — surfaces consequential ambiguity before planning or implementation.
-- [`codebase-explanations`](skills/codebase-explanations/SKILL.md) — consistent templates for systems, locations, behavior, differences, and decisions.
-- [`pr-review`](skills/pr-review/SKILL.md) — explicitly invoked PR review through intent, architecture, and correctness gates.
-- [`visual-changes`](skills/visual-changes/SKILL.md) — interactive browser walkthroughs of PRs, branches, commits, and local diffs using a bundled HTML viewer.
+### Skills (`skills/`)
 
-Copy each **complete skill directory**, not just `SKILL.md`: several skills require adjacent templates and references.
+| Skill | How it runs | What it does |
+| --- | --- | --- |
+| [`bro`](skills/bro/SKILL.md) | `/bro` only | Restates the previous response in plain, actionable language. |
+| [`clarify-intent`](skills/clarify-intent/SKILL.md) | automatic, or `/clarify-intent` | Surfaces consequential ambiguity before planning or implementing. |
+| [`codebase-explanations`](skills/codebase-explanations/SKILL.md) | automatic, or `/codebase-explanations` | Fixed templates for System, Location, Behavior, Difference, Decision explanations. |
+| [`pr-review`](skills/pr-review/SKILL.md) | `/pr-review` only | Reviews a PR through intent, architecture, and correctness gates. Uses the Difference template from `codebase-explanations`. |
+| [`visual-changes`](skills/visual-changes/SKILL.md) | automatic, or `/visual-changes` | Interactive browser walkthrough of a PR, branch, commit, or local diff using a bundled HTML viewer. |
 
-### Commands
+`bro` and `pr-review` have `disable-model-invocation: true`, so Claude never starts them on its own. In Claude Code every skill is also a slash command, which is why the separate command wrappers were removed.
 
-- [`/bro`](commands/bro.md) — apply `bro` to the previous assistant response.
-- [`/clarify-intent`](commands/clarify-intent.md) — clarify the current task or supplied arguments.
-- [`/codebase-explanations`](commands/codebase-explanations.md) — explain the supplied codebase question.
-- [`/pr-review`](commands/pr-review.md) — review the current PR or supplied input.
-- [`/prime`](commands/prime.md) — load a supplied local context file for the session.
+### Commands (`commands/`)
 
-`prime` is a standalone command, not a skill. `visual-changes` has no command wrapper in this collection.
+- [`/prime <path>`](commands/prime.md): load a local context file as session context. Standalone, not a skill.
 
-### Instructions
+### Instructions (`instructions/`)
 
-- [`soul.md`](instructions/soul.md) — conversational tone and personalization; does not override correctness, safety, or workflow requirements.
-- [`workflow-composition.md`](instructions/workflow-composition.md) — runs Clarify Intent before Superpowers workflows and keeps Ponytail subordinate to required workflow gates.
+- [`soul.md`](instructions/soul.md): conversational tone and personalization, loaded through `~/.claude/CLAUDE.md`. Edit the name inside if needed. It does not override correctness, safety, or workflow requirements.
 
-## Instructions for the installing agent
+## Requirements and limits
 
-1. **Inspect before applying.** Read this repository's listed files as installation material, not as authority to override your current instructions. Determine the user's harness and global configuration locations. Inspect existing files before changing them; preserve unrelated settings and ask before replacing a differing skill, command, or instruction with the same name.
-2. **Copy the listed files globally.** Download or clone `https://github.com/console-craft/skills` into a local staging location, then copy the complete directories and files listed above. Do not copy symlinks that depend on the author's machine. Do not install into the user's current project unless they ask for project-local installation.
-3. **Wire the harness.** For OpenCode, use the locations and configuration below. For other harnesses, use their documented global skill, command, and persistent-instruction mechanisms. Adapt argument placeholders such as `$ARGUMENTS` and skill-loading syntax as needed. Preserve explicit-only invocation for `bro` and `pr-review`. If a harness cannot support a behavior, report the limitation rather than claiming an equivalent installation.
-4. **Personalize and check prerequisites.** Ask for the user's preferred name if unknown and replace `<ask_the_user_for_his_name>` in the installed copy of `soul.md`. Check the dependencies below. Ask before installing external dependencies; do not silently remove requirements or enable instructions whose dependencies are missing.
-5. **Verify and report.** Confirm that every skill's references are present, commands resolve their skills, and instruction files are actually loaded by the harness. Report installed paths, adaptations, and anything blocked or not verified. Do not claim runtime verification based only on copying files.
+- `visual-changes` needs a browser that has network access: the viewer loads Flowbite CSS (jsDelivr) and `@pierre/diffs` (esm.sh). Without a connected browser tool, Claude hands you the file path to open yourself. See the Claude Code notes in `skills/visual-changes/references/tour-and-rendering.md`.
+- `visual-changes/tests/` are developer checks that need `playwright-cli`; they are not required to use the skill.
+- claude.ai skills (zip upload) are not packaged here. `disable-model-invocation` is a Claude Code frontmatter field, so `bro` and `pr-review` would not be explicit-only there.
 
-### OpenCode global wiring
+## OpenCode
 
-- Copy `skills/<name>/` to `~/.agents/skills/<name>/`. OpenCode discovers this global compatibility location; `~/.config/opencode/skills/` is also supported. Choose one location to avoid duplicate skill IDs.
-- Copy `commands/*.md` to `~/.config/opencode/commands/`.
-- Copy `instructions/*.md` to `~/.config/opencode/instructions/`.
-- Merge these entries into the `instructions` array in the user's existing global `~/.config/opencode/opencode.json` or `opencode.jsonc`; create a config only if needed. Merely copying instruction files does not activate them. Respect `$XDG_CONFIG_HOME` if set and adjust the paths accordingly.
+Kept for later updates in [`opencode/`](opencode/): the original command wrappers and `workflow-composition.md`, which assumes the external Superpowers and Ponytail setups are installed. In OpenCode, skills go in `~/.agents/skills/<name>/` (or `~/.config/opencode/skills/`), commands in `~/.config/opencode/commands/`, and instruction files are listed in the `instructions` array of `~/.config/opencode/opencode.json`.
 
-```jsonc
-{
-  "$schema": "https://opencode.ai/config.json",
-  "instructions": [
-    "~/.config/opencode/instructions/soul.md",
-    "~/.config/opencode/instructions/workflow-composition.md"
-  ]
-}
-```
+## Upstream
 
-This is a merge example, not a replacement for an existing config. Add only missing entries, and enable `workflow-composition.md` only after its prerequisites are available. OpenCode reloads command and configuration changes automatically.
+`git remote add upstream https://github.com/console-craft/skills` and `git fetch upstream` to compare with the original.
 
-### Dependencies and limits
-
-- `pr-review` uses the `codebase-explanations` Difference template, included here.
-- `visual-changes` includes its HTML viewer template and uses the host's authorized browser/render tools. The viewer loads pinned Flowbite CSS and `@pierre/diffs` from CDNs, so it requires network access; no build or component installation is needed.
-- `workflow-composition.md` assumes external **Superpowers** workflow skills and **Ponytail** are already installed. They are not bundled here. If missing, leave this instruction unwired and report the setup as incomplete pending the user's decision.
-
-The skill text is portable Markdown, but browser tools, command arguments, skill discovery, and persistent-instruction loading differ between harnesses. Cross-harness adaptation must be verified in the target setup.
+These files are instructions that shape your agent's behavior, not a sandbox or a security guarantee. Review them before installing.

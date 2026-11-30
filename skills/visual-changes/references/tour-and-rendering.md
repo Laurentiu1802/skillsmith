@@ -170,3 +170,10 @@ Before handoff:
 Honor the requested browser and host restrictions. Prefer an existing authorized serving path; serve only a dedicated artifact directory, never the repository/home/shared temp root. If a server is authorized, bind to loopback on a fixed available port and retain its process identity. Do not start one when the host forbids it.
 
 Use the host's actual browser/render tools; do not assume one disconnected integration means all browser paths are unavailable. Return the dated artifact's absolute path and a URL when the authorized path provides one. Opening a URL alone does not prove rendering worked.
+
+### Claude Code
+
+- Write the page to a dedicated directory outside the repository (for example a `visual-changes/` folder under the OS temp directory), never into the working tree.
+- The viewer loads Flowbite CSS from jsDelivr and `@pierre/diffs` from esm.sh, so the browser opening the page needs network access. The agent's own shell sandbox may not have it, which does not matter for opening the file in the user's browser.
+- If a browser tool is connected (for example Claude in Chrome or a Playwright MCP server), use it to open the page and run the interaction and console checks above. If none is connected, report those checks as not performed and give the user the absolute path to open themselves. Do not install a browser tool without asking.
+- Opening the file with the OS opener (`open`, `xdg-open`, `start`) is acceptable only when the user has not restricted it; otherwise hand over the path.
